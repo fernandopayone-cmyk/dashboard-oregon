@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Oregon - Faturamento</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #1a202c; color: #e2e8f0; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-6">
+    <div class="container mx-auto">
+        <h1 class="text-3xl font-bold mb-6 text-center">Oregon Distribuidora - Faturamento</h1>
+        
+        <div class="bg-gray-800 p-4 rounded-lg shadow-md mb-6 border-l-4 border-cyan-500">
+            <div class="mb-4">
+                <h2 class="text-lg font-semibold text-gray-400 mb-3">Selecione o Período:</h2>
+                
+                <div class="flex gap-4 mb-4">
+                    <button onclick="alternarModo('dia')" id="btnMoDia" class="px-6 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-lg transition">Um Dia</button>
+                    <button onclick="alternarModo('periodo')" id="btnMoPeriodo" class="px-6 py-2 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition">Período</button>
+                </div>
+
+                <div id="modoDia" class="flex gap-4 items-center flex-wrap">
+                    <input type="date" id="dataSelecionada" class="px-4 py-2 bg-gray-700 text-white rounded-lg border border-gray-600 focus:outline-none focus:border-cyan-500" style="font-size: 16px;"/>
+                    <button onclick="buscarDados()" class="px-6 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-lg transition">Buscar</button>
+                    <button onclick="buscarHoje()" class="px-6 py-2 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition">Hoje</button>
+                </div>
+
+                <div id="modoPeriodo" class="hidden flex gap-4 items-center flex-wrap">
+                    <div>
+                        <label class="text-sm text-gray-400 block mb-1">Data Inicial:</label>
+                        <input type="date" id="dataInicial" class="px-4 py-2 bg-gray-700 text-white rounded-lg border border-gray-600 focus:outline-none focus:border-cyan-500" style="font-size: 16px;"/>
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-400 block mb-1">Data Final:</label>
+                        <input type="date" id="dataFinal" class="px-4 py-2 bg-gray-700 text-white rounded-lg border border-gray-600 focus:outline-none focus:border-cyan-500" style="font-size: 16px;"/>
+                    </div>
+                    <button onclick="buscarPeriodo()" class="px-6 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-lg transition mt-6">Buscar Período</button>
+                    <button onclick="buscarEsseMs()" class="px-6 py-2 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition mt-6">Este Mês</button>
+                </div>
+
+                <div class="mt-4 flex gap-4 items-center flex-wrap">
+                    <label class="text-gray-400 font-semibold">Auto-atualizar a cada:</label>
+                    <select id="intervaloAtualizacao" class="px-4 py-2 bg-gray-700 text-white rounded-lg border border-gray-600 focus:outline-none focus:border-cyan-500">
+                        <option value="0">Desativado</option>
+                        <option value="5000">5 segundos</option>
+                        <option value="10000">10 segundos</option>
+                        <option value="30000">30 segundos</option>
+                        <option value="60000">1 minuto</option>
+                        <option value="300000">5 minutos</option>
+                        <option value="600000">10 minutos</option>
+                    </select>
+                    <div class="flex items-center gap-2">
+                        <div id="statusAtualizacao" class="w-3 h-3 bg-green-500 rounded-full"></div>
+                        <span id="textoStatus" class="text-sm text-gray-400">Próxima atualização em 5s</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+            <div class="bg-gray-800 p-4 rounded-lg shadow-md border-l-4 border-blue-500">
+                <h2 class="text-xl font-semibold mb-2 text-gray-400">Total de Pedidos</h2>
+                <p id="totalPedidos" class="text-3xl font-bold">Carregando...</p>
+            </div>
+            <div class="bg-gray-800 p-4 rounded-lg shadow-md border-l-4 border-green-500">
+                <h2 class="text-xl font-semibold mb-2 text-gray-400">Faturamento Total</h2>
+                <p id="faturamentoTotal" class="text-3xl font-bold text-green-400">Carregando...</p>
+            </div>
+            <div class="bg-gray-800 p-4 rounded-lg shadow-md border-l-4 border-yellow-500">
+                <h2 class="text-xl font-semibold mb-2 text-gray-400">Ticket Médio</h2>
+                <p id="ticketMedio" class="text-3xl font-bold text-yellow-400">Carregando...</p>
+            </div>
+            <div class="bg-gray-800 p-4 rounded-lg shadow-md border-l-4 border-purple-500">
+                <h2 class="text-xl font-semibold mb-2 text-gray-400">Margem de Contribuição</h2>
+                <p id="margemContribuicao" class="text-3xl font-bold text-purple-400">Carregando...</p>
+            </div>
+        </div>
+
+        <div class="bg-gray-800 p-4 rounded-lg shadow-md mb-6">
+            <h2 class="text-xl font-semibold mb-4">Faturamento por Canal de Venda</h2>
+            <div style="height: 400px;">
+                <canvas id="revenueChart"></canvas>
+            </div>
+            <div id="valoresMarketplaces" style="margin-top: 30px; display: flex; flex-wrap: wrap; gap: 15px; justify-content: center;"></div>
+        </div>
+    </div>
+
+    <script>
+        const token = '846bd8e0152affde762ab8785de76f6b53f31061bc503c698e04a6a36241077d';
+        let meuGrafico = null;
+        let modoAtual = 'dia';
+        let intervaloAtualizacao = null;
+        let contadorSegundos = 0;
+        const ordemMarketplaces = ['Mercado Livre', 'Shopee', 'TikTok', 'Amazon', 'Magalu'];
+
+        function alternarModo(modo) {
+            modoAtual = modo;
+            if (modo === 'dia') {
+                document.getElementById('modoDia').classList.remove('hidden');
+                document.getElementById('modoPeriodo').classList.add('hidden');
+                document.getElementById('btnMoDia').classList.add('bg-cyan-600');
+                document.getElementById('btnMoDia').classList.remove('bg-gray-700');
+                document.getElementById('btnMoPeriodo').classList.remove('bg-cyan-600');
+                document.getElementById('btnMoPeriodo').classList.add('bg-gray-700');
+            } else {
+                document.getElementById('modoDia').classList.add('hidden');
+                document.getElementById('modoPeriodo').classList.remove('hidden');
+                document.getElementById('btnMoPeriodo').classList.add('bg-cyan-600');
+                document.getElementById('btnMoPeriodo').classList.remove('bg-gray-700');
+                document.getElementById('btnMoDia').classList.remove('bg-cyan-600');
+                document.getElementById('btnMoDia').classList.add('bg-gray-700');
+            }
+        }
+
+        document.getElementById('intervaloAtualizacao').addEventListener('change', function() {
+            const intervalo = parseInt(this.value);
+            configurarAutoAtualizacao(intervalo);
+        });
+
+        function configurarAutoAtualizacao(intervalo) {
+            if (intervaloAtualizacao) {
+                clearInterval(intervaloAtualizacao);
+                intervaloAtualizacao = null;
+            }
+            if (intervalo === 0) {
+                document.getElementById('statusAtualizacao').style.backgroundColor = '#ef4444';
+                document.getElementById('textoStatus').textContent = 'Auto-atualização desativada';
+                return;
+            }
+            document.getElementById('statusAtualizacao').style.backgroundColor = '#22c55e';
+            contadorSegundos = intervalo / 1000;
+            intervaloAtualizacao = setInterval(() => {
+                if (modoAtual === 'dia') {
+                    buscarDados();
+                } else {
+                    buscarPeriodo();
+                }
+                contadorSegundos = intervalo / 1000;
+            }, intervalo);
+            setInterval(() => {
+                if (contadorSegundos > 0) {
+                    contadorSegundos--;
+                    atualizarTextoStatus(contadorSegundos);
+                }
+            }, 1000);
+            atualizarTextoStatus(contadorSegundos);
+        }
+
+        function atualizarTextoStatus(segundos) {
+            let texto = '';
+            if (segundos < 60) {
+                texto = `Próxima atualização em ${Math.ceil(segundos)}s`;
+            } else if (segundos < 3600) {
+                const minutos = Math.floor(segundos / 60);
+                texto = `Próxima atualização em ${minutos}min`;
+            }
+            document.getElementById('textoStatus').textContent = texto;
+        }
+
+        function inicializarData() {
+            const hoje = new Date();
+            const dia = String(hoje.getDate()).padStart(2, '0');
+            const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+            const ano = hoje.getFullYear();
+            document.getElementById('dataSelecionada').value = `${ano}-${mes}-${dia}`;
+            document.getElementById('dataInicial').value = `${ano}-${mes}-01`;
+            document.getElementById('dataFinal').value = `${ano}-${mes}-${dia}`;
+            buscarDados();
+            document.getElementById('intervaloAtualizacao').value = '5000';
+            configurarAutoAtualizacao(5000);
+        }
+
+        function buscarHoje() {
+            const hoje = new Date();
+            const dia = String(hoje.getDate()).padStart(2, '0');
+            const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+            const ano = hoje.getFullYear();
+            document.getElementById('dataSelecionada').value = `${ano}-${mes}-${dia}`;
+            buscarDados();
+        }
+
+        function buscarEsseMs() {
+            const hoje = new Date();
+            const dia = String(hoje.getDate()).padStart(2, '0');
+            const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+            const ano = hoje.getFullYear();
+            document.getElementById('dataInicial').value = `${ano}-${mes}-01`;
+            document.getElementById('dataFinal').value = `${ano}-${mes}-${dia}`;
+            buscarPeriodo();
+        }
+
+        async function buscarDados() {
+            const dataSelecionada = document.getElementById('dataSelecionada').value;
+            if (!dataSelecionada) {
+                alert('Por favor, selecione uma data!');
+                return;
+            }
+            const [ano, mes, dia] = dataSelecionada.split('-');
+            const dataFormatada = `${dia}/${mes}/${ano}`;
+            await buscarPedidos(dataFormatada, dataFormatada);
+        }
+
+        async function buscarPeriodo() {
+            const dataInicial = document.getElementById('dataInicial').value;
+            const dataFinal = document.getElementById('dataFinal').value;
+            if (!dataInicial || !dataFinal) {
+                alert('Por favor, selecione data inicial e final!');
+                return;
+            }
+            const [anoI, mesI, diaI] = dataInicial.split('-');
+            const [anoF, mesF, diaF] = dataFinal.split('-');
+            const dataInicialFormatada = `${diaI}/${mesI}/${anoI}`;
+            const dataFinalFormatada = `${diaF}/${mesF}/${anoF}`;
+            await buscarPedidos(dataInicialFormatada, dataFinalFormatada);
+        }
+
+        async function buscarPedidos(dataInicial, dataFinal) {
+            let todosOsPedidos = [];
+            let paginaAtual = 1;
+            let numeroPaginas = 1;
+            try {
+                do {
+                    const baseUrl = `https://api.tiny.com.br/api2/pedidos.pesquisa.php?token=${token}&formato=json&dataInicial=${dataInicial}&dataFinal=${dataFinal}&pagina=${paginaAtual}`;
+                    const response = await fetch(baseUrl);
+                    const data = await response.json();
+                    if (data.retorno.status === 'Erro') {
+                        if (data.retorno.codigo_erro == '20' && paginaAtual === 1) {
+                            processData([]);
+                            return;
+                        }
+                        mostrarErro('Erro ao buscar dados');
+                        return;
+                    }
+                    if (data.retorno.pedidos) {
+                        todosOsPedidos = todosOsPedidos.concat(data.retorno.pedidos);
+                        numeroPaginas = parseInt(data.retorno.numero_paginas);
+                    }
+                    paginaAtual++;
+                } while (paginaAtual <= numeroPaginas);
+                processData(todosOsPedidos);
+            } catch (error) {
+                mostrarErro('Erro de conexão');
+            }
+        }
+
+        function mostrarErro(mensagem) {
+            document.getElementById('totalPedidos').textContent = '-';
+            document.getElementById('faturamentoTotal').textContent = mensagem;
+            document.getElementById('faturamentoTotal').classList.remove('text-3xl');
+            document.getElementById('faturamentoTotal').classList.add('text-xl', 'text-red-500');
+            document.getElementById('ticketMedio').textContent = '-';
+            document.getElementById('margemContribuicao').textContent = '-';
+        }
+
+        function processData(pedidos) {
+            let totalPedidos = 0;
+            let faturamentoTotal = 0;
+            const revenueByMarketplace = {
+                'Mercado Livre': 0,
+                'Shopee': 0,
+                'Amazon': 0,
+                'Magalu': 0,
+                'TikTok': 0
+            };
+            pedidos.forEach(item => {
+                const pedido = item.pedido;
+                totalPedidos++;
+                const valor = parseFloat(pedido.valor || 0);
+                faturamentoTotal += valor;
+                const ecomName = String(pedido.ecommerce || '').toLowerCase().trim();
+                const numEcom = String(pedido.numero_ecommerce || '').trim().toUpperCase();
+                let marketplace = null;
+                if (ecomName.includes('shopee')) {
+                    marketplace = 'Shopee';
+                } else if (ecomName.includes('mercado livre') || ecomName.includes('mercadolivre') || ecomName.includes('ml') || ecomName.includes('fulfillment') || ecomName.includes('full')) {
+                    marketplace = 'Mercado Livre';
+                } else if (ecomName.includes('amazon')) {
+                    marketplace = 'Amazon';
+                } else if (ecomName.includes('magalu') || ecomName.includes('magazine')) {
+                    marketplace = 'Magalu';
+                } else if (ecomName.includes('tiktok')) {
+                    marketplace = 'TikTok';
+                } else if (numEcom !== '') {
+                    if (numEcom.length === 18 && /^\d+$/.test(numEcom)) {
+                        marketplace = 'TikTok';
+                    } else if (numEcom.length === 14 && /^[0-9A-Z]+$/.test(numEcom)) {
+                        marketplace = 'Shopee';
+                    } else if ((numEcom.length === 15 || numEcom.length === 16 || numEcom.startsWith('2000')) && /^\d+$/.test(numEcom)) {
+                        marketplace = 'Mercado Livre';
+                    } else if (numEcom.includes('-') && numEcom.length > 15) {
+                        marketplace = 'Amazon';
+                    } else if (numEcom.startsWith('LU-') || numEcom.startsWith('MAG')) {
+                        marketplace = 'Magalu';
+                    }
+                }
+                if (marketplace && revenueByMarketplace[marketplace] !== undefined) {
+                    revenueByMarketplace[marketplace] += valor;
+                }
+            });
+            if (pedidos.length === 0) {
+                document.getElementById('totalPedidos').textContent = '0';
+                document.getElementById('faturamentoTotal').textContent = 'R$ 0,00';
+                document.getElementById('ticketMedio').textContent = 'R$ 0,00';
+                document.getElementById('margemContribuicao').textContent = 'R$ 0,00';
+            } else {
+                const ticketMedio = totalPedidos > 0 ? (faturamentoTotal / totalPedidos) : 0;
+                const margemContribuicao = faturamentoTotal * 0.18;
+                document.getElementById('totalPedidos').textContent = totalPedidos;
+                document.getElementById('faturamentoTotal').textContent = faturamentoTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                document.getElementById('ticketMedio').textContent = ticketMedio.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                document.getElementById('margemContribuicao').textContent = margemContribuicao.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            }
+            updateChart(revenueByMarketplace);
+        }
+
+        function updateChart(revenueData) {
+            try {
+                const ctx = document.getElementById('revenueChart').getContext('2d');
+                const labels = ordemMarketplaces;
+                const data = ordemMarketplaces.map(marketplace => revenueData[marketplace] || 0);
+                if (meuGrafico) {
+                    meuGrafico.destroy();
+                }
+                const backgroundColors = labels.map(label => {
+                    const l = label.toLowerCase();
+                    if (l.includes('mercado')) return 'rgba(255, 206, 86, 0.8)';
+                    if (l.includes('shopee')) return 'rgba(255, 99, 132, 0.8)';
+                    if (l.includes('amazon')) return 'rgba(54, 162, 235, 0.8)';
+                    if (l.includes('magalu')) return 'rgba(75, 192, 192, 0.8)';
+                    if (l.includes('tiktok')) return 'rgba(153, 102, 255, 0.8)';
+                    return 'rgba(201, 203, 207, 0.8)';
+                });
+                meuGrafico = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Faturamento (R$)',
+                            data: data,
+                            backgroundColor: backgroundColors,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { color: '#e2e8f0' },
+                                grid: { color: 'rgba(226, 232, 240, 0.1)' }
+                            },
+                            x: {
+                                ticks: { color: '#e2e8f0' },
+                                grid: { display: false }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { enabled: false }
+                        }
+                    }
+                });
+                const valoresDiv = document.getElementById('valoresMarketplaces');
+                valoresDiv.innerHTML = '';
+                ordemMarketplaces.forEach(marketplace => {
+                    const valor = revenueData[marketplace] || 0;
+                    const card = document.createElement('div');
+                    card.style.cssText = `
+                        text-align: center;
+                        padding: 15px 20px;
+                        background: rgba(255, 255, 255, 0.05);
+                        border-radius: 8px;
+                        border-left: 4px solid;
+                        min-width: 160px;
+                    `;
+                    const l = marketplace.toLowerCase();
+                    if (l.includes('mercado')) card.style.borderLeftColor = 'rgba(255, 206, 86, 1)';
+                    else if (l.includes('shopee')) card.style.borderLeftColor = 'rgba(255, 99, 132, 1)';
+                    else if (l.includes('amazon')) card.style.borderLeftColor = 'rgba(54, 162, 235, 1)';
+                    else if (l.includes('magalu')) card.style.borderLeftColor = 'rgba(75, 192, 192, 1)';
+                    else if (l.includes('tiktok')) card.style.borderLeftColor = 'rgba(153, 102, 255, 1)';
+                    card.innerHTML = `
+                        <div style="font-size: 14px; color: #cbd5e1; margin-bottom: 8px;">${marketplace}</div>
+                        <div style="font-size: 18px; font-weight: bold; color: #ffffff;">${valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>
+                    `;
+                    valoresDiv.appendChild(card);
+                });
+            } catch (e) {
+                console.error('Erro no gráfico:', e);
+            }
+        }
+
+        window.addEventListener('load', inicializarData);
+    </script>
+</body>
+</html>
